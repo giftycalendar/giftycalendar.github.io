@@ -6,6 +6,9 @@
   <meta name="robots" content="noindex">
   <title>Gifty · Apri il tuo regalo</title>
   <meta name="description" content="Apri il calendario dell'Avvento che hai ricevuto con Gifty.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#8E2424">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
   <style>
     :root {
@@ -62,6 +65,21 @@
     .door .lock { position: absolute; right: 6px; bottom: 4px; font-size: 13px; }
     .button.secondary { background: rgba(255,255,255,.16); color: var(--fg); }
     .code { font-size: 26px; letter-spacing: 3px; color: var(--accent); }
+    .save { display: inline-block; margin: 2px 0 14px; font-size: 15px; font-weight: 700; color: #C0392B; text-decoration: none; }
+    .keep { background: rgba(255,255,255,.1); border-radius: 18px; padding: 6px 16px 10px; margin: 16px 0; }
+    .keep p { margin: 8px 0; }
+    #album { text-align: left; }
+    #album h1, .center { text-align: center; }
+    .memory { background: #FFFDF8; color: #2B1608; border-radius: 20px; padding: 16px; margin: 14px 0; break-inside: avoid; }
+    .memory h2 { margin: 4px 0 8px; font-size: 22px; }
+    .memory img { width: 100%; border-radius: 14px; margin: 10px 0 2px; display: block; }
+    .album-actions { text-align: center; }
+    @media print {
+      body { background: #fff !important; color: #000; padding: 0; }
+      .album-actions, .save, #start, #app-first, #loading, #calendar, dialog { display: none !important; }
+      #album { display: block !important; }
+      .memory { border: 1px solid #ddd; }
+    }
     .store-link { color: var(--accent); font-weight: 700; }
     .link-button { background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; opacity: .8; }
 
@@ -121,12 +139,27 @@
     <p id="cal-subtitle" class="muted"></p>
     <div id="doors"></div>
     <p id="cal-note" class="muted"></p>
+    <button id="album-open" class="button" type="button">📖 Album dei ricordi</button>
+    <div class="keep">
+      <p><strong>Conserva i tuoi ricordi</strong></p>
+      <p class="muted">In ogni casella trovi «Salva» per foto, video e vocali. Nell'album puoi salvare tutto in PDF. Il calendario resta disponibile finché chi te l'ha regalato non lo elimina.</p>
+      <button id="home-button" class="button secondary" type="button" hidden>📲 Aggiungi alla schermata Home</button>
+      <p id="home-hint" class="muted">Per ritrovarlo ogni giorno: menu ⋮ del browser › «Aggiungi a schermata Home».</p>
+    </div>
     <p class="muted" style="font-size:13px">Per tenere traccia delle caselle aperte, riapri il regalo sempre da questo telefono e da questo browser.</p>
     <div id="ios-box" hidden>
       <a id="open-in-app" class="button" href="#">Apri con l'app Gifty</a>
       <p class="muted" style="font-size:13px">Non hai ancora l'app? <a class="store-link" href="https://apps.apple.com/it/app/id6831085233">Scaricala dall'App Store</a>, poi torna qui e tocca «Apri con l'app».</p>
     </div>
     <button id="change-code" class="link-button" type="button">Apri un altro regalo</button>
+  </section>
+  <section id="album" class="screen" hidden>
+    <div class="album-actions">
+      <button id="album-back" class="link-button" type="button">‹ Torna al calendario</button>
+      <button id="album-print" class="button" type="button">🖨️ Salva in PDF o stampa</button>
+      <p class="muted" style="font-size:13px">Nella finestra di stampa scegli «Salva come PDF».</p>
+    </div>
+    <div id="album-body"></div>
   </section>
 </main>
 

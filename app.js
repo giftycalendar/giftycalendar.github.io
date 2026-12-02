@@ -22,6 +22,10 @@ const $ = (sel) => document.querySelector(sel);
 let gift = null;
 let code = '';
 
+function lastCode() {
+  try { return localStorage.getItem('gifty-last-code') || ''; } catch { return ''; }
+}
+
 function isApple() {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
@@ -131,6 +135,7 @@ async function openGift(input) {
     gift = await fetchGift(c);
     code = c;
     history.replaceState(null, '', `?c=${formatted(c)}`);
+    try { localStorage.setItem('gifty-last-code', c); } catch {}
     renderCalendar();
   } catch (e) {
     showScreen('start');
@@ -211,6 +216,47 @@ function safeLink(u) {
   }
 }
 
+// «Salva»: su Android il file finisce nei Download (e foto e video nella Galleria).
+let saveCounter = 0;
+function saveLink(url, day, what, ext) {
+  saveCounter += 1;
+  const labels = { foto: '💾 Salva la foto', video: '💾 Salva il video', vocale: '💾 Salva il vocale' };
+  return `<a class="save" href="${url}" download="Gifty-${day}-dicembre-${what}-${saveCounter}.${ext}">${labels[what]}</a>`;
+}
+
+// Album dei ricordi: tutte le caselle già arrivate, da stampare o salvare in PDF.
+function showAlbum() {
+  const now = new Date();
+  const days = gift.doors
+    .filter((d) => isUnlocked(d.day, gift.year, now) && (d.message || d.title || (d.contents || []).length))
+    .sort((a, b) => a.day - b.day);
+  let html = `<h1>${esc(gift.title || "Il mio calendario dell'Avvento")}</h1>`;
+  html += `<p class="muted center">${esc($('#cal-subtitle').textContent)}</p>`;
+  if (!days.length) html += '<p class="center">Qui troverai i ricordi delle caselle che si sono già aperte.</p>';
+  for (const door of days) {
+    html += `<article class="memory"><p class="sheet-day">${door.day} dicembre</p>`;
+    if (door.title) html += `<h2>${esc(door.title)}</h2>`;
+    if (door.message) html += `<p class="message">${esc(door.message).replace(/\n/g, '<br>')}</p>`;
+    for (const content of door.contents || []) {
+      if (content.kind === 'link') {
+        const href = safeLink(content.urlString);
+        if (href) html += `<p class="caption">🔗 ${esc(content.text || href)}</p>`;
+        continue;
+      }
+      if (!content.data) continue;
+      const { url, ext } = blobURL(content);
+      if (content.kind === 'photo') html += `<img src="${url}" alt="">${saveLink(url, door.day, 'foto', ext)}`;
+      else if (content.kind === 'video') html += `<p class="caption">🎥 Un video</p>${saveLink(url, door.day, 'video', ext)}`;
+      else if (content.kind === 'voice') html += `<p class="caption">🎙️ Un messaggio vocale</p>${saveLink(url, door.day, 'vocale', ext)}`;
+      else if (content.kind === 'pdf') html += `<p class="caption">📄 ${esc(content.text || 'Un regalo in PDF')}</p>`;
+    }
+    html += '</article>';
+  }
+  $('#album-body').innerHTML = html;
+  showScreen('album');
+  window.scrollTo(0, 0);
+}
+
 function openDoor(door) {
   markOpened(door.day);
   let html = `<p class="sheet-day">${door.day} dicembre</p>`;
@@ -226,11 +272,11 @@ function openDoor(door) {
     if (!content.data) continue;
     const { url, ext } = blobURL(content);
     if (content.kind === 'photo') {
-      html += `<img src="${url}" alt="${esc(content.text || 'Foto')}">${caption}`;
+      html += `<img src="${url}" alt="${esc(content.text || 'Foto')}">${caption}${saveLink(url, door.day, 'foto', ext)}`;
     } else if (content.kind === 'video') {
-      html += `<video src="${url}" controls playsinline preload="metadata"></video>${caption}<a class="small" href="${url}" download="video.${ext}">Il video non parte? Scaricalo</a>`;
+      html += `<video src="${url}" controls playsinline preload="metadata"></video>${caption}${saveLink(url, door.day, 'video', ext)}`;
     } else if (content.kind === 'voice') {
-      html += `<p class="caption">🎙️ ${esc(content.text || 'Un messaggio vocale per te')}</p><audio src="${url}" controls preload="metadata"></audio>`;
+      html += `<p class="caption">🎙️ ${esc(content.text || 'Un messaggio vocale per te')}</p><audio src="${url}" controls preload="metadata"></audio>${saveLink(url, door.day, 'vocale', ext)}`;
     } else if (content.kind === 'pdf') {
       html += `<a class="button" href="${url}" target="_blank" download="${esc(content.fileName || 'regalo.pdf')}">📄 ${esc(content.text || 'Apri il PDF')}</a>`;
     }
@@ -253,7 +299,28 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#sheet').addEventListener('close', () => {
     for (const m of $('#sheet-body').querySelectorAll('video, audio')) m.pause();
   });
+  $('#album-open').addEventListener('click', showAlbum);
+  $('#album-back').addEventListener('click', () => showScreen('calendar'));
+  $('#album-print').addEventListener('click', () => window.print());
+
+  // «Aggiungi alla schermata Home»: Chrome lo propone con un pulsante, altrimenti spieghiamo come.
+  let installPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    $('#home-button').hidden = false;
+    $('#home-hint').hidden = true;
+  });
+  $('#home-button').addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    $('#home-button').hidden = true;
+  });
+
   $('#change-code').addEventListener('click', () => {
+    try { localStorage.removeItem('gifty-last-code'); } catch {}
     history.replaceState(null, '', location.pathname);
     gift = null;
     showScreen('start');
@@ -270,6 +337,9 @@ document.addEventListener('DOMContentLoaded', () => {
   } else if (fromURL) {
     $('#code-input').value = fromURL;
     openGift(fromURL);
+  } else if (!isApple() && lastCode()) {
+    // Aperto dall'icona sulla schermata Home: riapre l'ultimo regalo.
+    openGift(lastCode());
   } else {
     showScreen('start');
   }
